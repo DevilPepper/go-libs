@@ -26,3 +26,8 @@ func NoTags() func(*fuego.BaseRoute) {
 func NoContent() func(*fuego.BaseRoute) {
 	return option.DefaultStatusCode(204)
 }
+
+func ContentType[T, B any](controller func(fuego.ContextWithBody[B]) (T, error), contentType string) func(*fuego.BaseRoute) {
+	var t T
+	return fuego.OptionAddResponse(200, "OK", fuego.Response{Type: t, ContentTypes: []string{contentType}})
+}
