@@ -21,11 +21,12 @@ type OIDC struct {
 }
 
 type OIDCClaims struct {
-	Email         string   `json:"email"`
-	Name          string   `json:"name"`
-	Groups        []string `json:"groups"`
-	EmailVerified bool     `json:"email_verified"`
-	Subject       string   `json:"sub"`
+	Email             string   `json:"email"`
+	Name              string   `json:"name"`
+	PreferredUsername string   `json:"preferred_username"`
+	Groups            []string `json:"groups"`
+	EmailVerified     bool     `json:"email_verified"`
+	Subject           string   `json:"sub"`
 }
 
 func (o *OIDC) NewProvider(issuerUrl string) (authiface.OIDCProvider, error) {
