@@ -14,6 +14,7 @@ import (
 
 	"github.com/charmbracelet/log"
 	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/dghubble/oauth1"
 	"github.com/pkg/browser"
 	"github.com/zalando/go-keyring"
 	"golang.org/x/oauth2"
@@ -212,4 +213,51 @@ func loadToken(app string, clientId string) (*oauth2.Token, error) {
 		return nil, err
 	}
 	return &token, nil
+}
+
+func Oauth1ClientWithCallback(consumerKey, consumerSecret string, endpoints oauth1.Endpoint) (*http.Client, error) {
+	config := &oauth1.Config{
+		ConsumerKey:    consumerKey,
+		ConsumerSecret: consumerSecret,
+		CallbackURL:    "http://localhost:18000",
+		Endpoint:       endpoints,
+	}
+
+	requestToken, requestSecret, err := config.RequestToken()
+	if err != nil {
+		return nil, err
+	}
+
+	authURL, err := config.AuthorizationURL(requestToken)
+	if err != nil {
+		return nil, err
+	}
+
+	listener, err := net.Listen("tcp", "127.0.0.1:18000")
+	if err != nil {
+		return nil, err
+	}
+
+	done := make(chan *oauth1.Token, 1)
+	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		verifier := r.URL.Query().Get("oauth_verifier")
+		accessToken, accessSecret, err := config.AccessToken(requestToken, requestSecret, verifier)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		token := oauth1.NewToken(accessToken, accessSecret)
+
+		done <- token
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(callbackHTML))
+	})}
+	go server.Serve(listener)
+
+	browser.OpenURL(authURL.String())
+	token := <-done
+	server.Shutdown(context.Background())
+
+	httpClient := config.Client(context.Background(), token)
+	return httpClient, nil
 }
